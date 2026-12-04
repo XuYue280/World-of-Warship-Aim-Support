@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+config.json
+debug/
+video_test_out/
