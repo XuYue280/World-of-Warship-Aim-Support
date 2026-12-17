@@ -69,9 +69,10 @@ class Result:
     smoke: smoke.Smoke | None = None
     ring: tuple[int, int] | None = None   # locked target marker (frame px)
     center: tuple[int, int] | None = None # enemy ship centre (frame px)
-    direction: int = 0                    # enemy heading on screen: -1 left, +1 right
     manual_smoke: bool = False
-    aim: tuple[int, int] | None = None    # where to put the crosshair (frame px)
+    # Lead points either side of the ship centre (frame px); the player
+    # aims at the one in front of the ship.
+    aims: list[tuple[int, int]] = field(default_factory=list)
     ms: float = 0.0
     extra: dict = field(default_factory=dict)
 
@@ -159,11 +160,6 @@ class Analyzer:
             r.smoke_true, r.lead_true, r.lead = heading_geometry(
                 r.smoke_ticks, r.flight_time, r.enemy_angle,
                 float(cfg.get("smoke_seconds", 3.6)), float(cfg.get("min_sin", 0.2)))
-            if sm is not None and sm.direction != 0 and tick > 0:
-                # Extension line starts at the funnel (taken as ship centre)
-                # and runs in the heading direction for `lead` ticks.
-                ax = sm.start[0] + sm.direction * r.lead * tick
-                r.aim = (int(round(ax)), int(sm.start[1]))
         r.ms = (time.perf_counter() - t0) * 1000.0
         return r
 
@@ -175,30 +171,29 @@ def ship_center(ring: tuple[int, int], s: float, cfg: dict) -> tuple[int, int]:
 
 
 def compose(slow: Result | None, ring: tuple[int, int] | None, s: float, cfg: dict,
-            manual_smoke: float | None = None, direction: int = 0) -> Result:
+            manual_smoke: float | None = None) -> Result:
     """Combine the slow numbers (flight time, angle, tick size; 3 Hz) with the
-    fast ring position (20 Hz) and the player's manual inputs.
+    fast ring position (20 Hz) and the manual smoke length.
 
-    The extension line starts at the ship centre and runs in the heading
-    direction for ``lead`` ticks, so it moves with the locked ship rather
-    than with the crosshair."""
+    Lead (on-screen ticks) = flight time / 3.6 x smoke length. It is marked
+    on both sides of the ship centre, so the marks move with the locked ship
+    rather than with the crosshair; the player picks the side the ship is
+    heading to."""
     r = replace(slow) if slow is not None else Result()
     r.ring = ring
     manual = cfg.get("smoke_mode", "manual") != "auto"
     r.manual_smoke = manual
     if manual:
         r.smoke_ticks = manual_smoke if manual_smoke else None
-        r.smoke_true = r.lead_true = r.lead = r.aim = None
-        r.direction = direction
-    else:
-        r.direction = direction or (r.smoke.direction if r.smoke is not None else 0)
+        r.smoke_true = r.lead_true = r.lead = None
     if r.flight_time is not None and r.smoke_ticks:
         r.smoke_true, r.lead_true, r.lead = heading_geometry(
             r.smoke_ticks, r.flight_time, r.enemy_angle,
             float(cfg.get("smoke_seconds", 3.6)), float(cfg.get("min_sin", 0.2)))
     r.center = ship_center(ring, s, cfg) if ring is not None else None
-    r.aim = None
+    r.aims = []
     tick = r.tick_px if r.tick_px else float(cfg["tick_px"]) * s
-    if r.center is not None and r.lead is not None and r.direction:
-        r.aim = (int(round(r.center[0] + r.direction * r.lead * tick)), r.center[1])
+    if r.center is not None and r.lead is not None:
+        d = r.lead * tick
+        r.aims = [(int(round(r.center[0] + k * d)), r.center[1]) for k in (-1, 1)]
     return r

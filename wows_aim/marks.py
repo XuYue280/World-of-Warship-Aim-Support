@@ -26,8 +26,10 @@ class Mark:
 
 
 def build(r: Result, s: float, cfg: dict) -> list[Mark]:
-    """Ship centre dot, extension line along the heading, and the lead bar.
-    Everything hangs off the locked ring, so it follows the ship."""
+    """Ship centre dot and an extension line through it with a lead bar at
+    each end. Everything hangs off the locked ring, so it follows the ship.
+    The heading is not known, so both sides are marked; the player uses the
+    one in front of the ship."""
     out: list[Mark] = []
     if r.center is None or r.ring is None:
         return out
@@ -37,24 +39,22 @@ def build(r: Result, s: float, cfg: dict) -> list[Mark]:
     dot = 5 * s
     out.append(Mark("oval", [cx - dot, cy - dot, cx + dot, cy + dot], YELLOW, w, fill=YELLOW))
 
-    fs = max(11, int(14 * s))
     if not r.smoke_ticks:
+        fs = max(11, int(14 * s))
         out.append(Mark("text", [cx, cy + 22 * s], YELLOW_DIM, text="小键盘 + 输入烟长", size=fs))
         return out
-    if not r.direction:
-        out.append(Mark("text", [cx, cy + 22 * s], YELLOW_DIM, text="◀ 4    6 ▶", size=fs))
-        return out
-    if r.aim is None or r.lead is None:
+    if len(r.aims) != 2 or r.lead is None:
         return out
 
-    ax, ay = r.aim
-    out.append(Mark("line", [cx, cy, ax, ay], YELLOW, w, dash=(10, 5)))
+    (lx, _), (rx, _) = r.aims
+    out.append(Mark("line", [lx, cy, rx, cy], YELLOW, w, dash=(10, 5)))
     b0, b1 = cfg.get("ship_bar", [115, 235])
     top, bot = ry + b0 * s, ry + b1 * s
     bw = max(2, int(3 * s))
-    out.append(Mark("line", [ax, top, ax, bot], YELLOW, bw))
     k = 9 * s
-    out.append(Mark("line", [ax - k, top - k, ax, top, ax + k, top - k], YELLOW, bw))
-    out.append(Mark("text", [ax, top - k - 14 * s], YELLOW, text=f"{round_half(r.lead):.1f}",
-                    size=max(12, int(16 * s))))
+    label = f"{round_half(r.lead):.1f}"
+    for ax in (lx, rx):
+        out.append(Mark("line", [ax, top, ax, bot], YELLOW, bw))
+        out.append(Mark("line", [ax - k, top - k, ax, top, ax + k, top - k], YELLOW, bw))
+        out.append(Mark("text", [ax, top - k - 14 * s], YELLOW, text=label, size=max(12, int(16 * s))))
     return out

@@ -62,8 +62,7 @@ def annotate(frame: np.ndarray, r: Result, cx: float, cy: float, s: float, cfg: 
         return "--" if v is None else f.format(v)
 
     lines = [
-        f"ft {fmt(r.flight_time, '{:.1f} sec')}   angle {fmt(r.enemy_angle, '{}deg')}"
-        f"   dir {({-1: 'left', 1: 'right'}).get(r.direction, '--')}",
+        f"ft {fmt(r.flight_time, '{:.1f} sec')}   angle {fmt(r.enemy_angle, '{}deg')}",
         f"smoke {fmt(r.smoke_ticks, 'x{:.2f}')}   true {fmt(r.smoke_true, 'x{:.2f}')}",
         f"lead {fmt(None if r.lead is None else round_half(r.lead), '{:.1f}')} (raw {fmt(r.lead, '{:.2f}')})"
         f"   along heading {fmt(r.lead_true, '{:.2f}')}",

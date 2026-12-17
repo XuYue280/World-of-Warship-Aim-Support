@@ -4,7 +4,7 @@ Threads:
 - NumberWorker (cfg fps, 3 Hz): OCR of flight time and angle, reticle tick size.
 - Tracker (cfg track_fps, 20 Hz): finds the locked target's ring so the aim
   line stays on the ship while the camera moves.
-- HotkeyThread: Numpad +/- (smoke length), Numpad 4/6 (heading left/right).
+- HotkeyThread: Numpad +/- (smoke length).
 The Tk thread combines them (pipeline.compose) and draws."""
 from __future__ import annotations
 
@@ -54,7 +54,6 @@ class State:
         self.geom = None                      # (frame_shape, cx, cy, s)
         self.box: dict | None = None          # screen rect of the frames
         self.manual_smoke = 0.0
-        self.direction = 0
         self.version = 0                      # bumps on any change worth redrawing
         self.error: str | None = None
         self.snapshot_req = threading.Event()
@@ -70,16 +69,11 @@ class State:
             self.manual_smoke = min(top, max(0.0, v))
             self.version += 1
 
-    def set_direction(self, d: int):
-        with self.lock:
-            self.direction = d
-            self.version += 1
-
     def snapshot(self):
         with self.lock:
             ring = self.ring if time.monotonic() - self.ring_time <= 0.5 else None
             s = self.geom[3] if self.geom else 1.0
-            return compose(self.slow, ring, s, self.cfg, self.manual_smoke, self.direction), self.version
+            return compose(self.slow, ring, s, self.cfg, self.manual_smoke), self.version
 
 
 class NumberWorker(threading.Thread):
@@ -126,7 +120,7 @@ class NumberWorker(threading.Thread):
         st = self.st
         ring = find_marker(frame, cx, cy, s, st.cfg.get("marker_roi", [-960, -620, 960, 60]))
         with st.lock:
-            r = compose(st.slow, ring, s, st.cfg, st.manual_smoke, st.direction)
+            r = compose(st.slow, ring, s, st.cfg, st.manual_smoke)
         d = os.path.join(config_mod.app_dir(), "debug")
         os.makedirs(d, exist_ok=True)
         stamp = time.strftime("%Y%m%d_%H%M%S")
@@ -272,7 +266,7 @@ class Overlay:
         frm.pack()
         self.vars = {}
         rows = [("ft", "飞行时间", FG, big), ("smoke", "烟长 (+/-)", FG, big),
-                ("angle", "敌方角度", FG, big), ("dir", "方向 (4/6)", FG, big),
+                ("angle", "敌方角度", FG, big),
                 ("lead", "提前量", FG_LEAD, big), ("lead_true", "沿航向", FG_DIM, mid)]
         for i, (key, cap, col, font) in enumerate(rows):
             tk.Label(frm, text=cap, bg=BG, fg=FG_DIM, font=small, anchor="w").grid(row=i, column=0, sticky="w", padx=(0, 8))
@@ -308,8 +302,6 @@ class Overlay:
         self.hotkeys = HotkeyThread({
             "num+": lambda: st.smoke_step(+1),
             "num-": lambda: st.smoke_step(-1),
-            "num4": lambda: st.set_direction(-1),
-            "num6": lambda: st.set_direction(+1),
         })
         self.numbers.start()
         self.tracker.start()
@@ -397,7 +389,7 @@ class Overlay:
             ring = st.ring if now - st.ring_time <= max_age else None
             slow = st.slow if st.slow is not None and now - st.slow_time <= 2.0 else None
             s = st.geom[3] if st.geom else 1.0
-            r = compose(slow, ring, s, self.cfg, st.manual_smoke, st.direction)
+            r = compose(slow, ring, s, self.cfg, st.manual_smoke)
             version = st.version + (0 if ring is not None else 10 ** 9)
             err = st.error
         warn = None
@@ -409,7 +401,6 @@ class Overlay:
         self.vars["ft"].set("--" if r.flight_time is None else f"{r.flight_time:.1f} sec")
         self.vars["smoke"].set("x--" if not r.smoke_ticks else f"x{r.smoke_ticks:.1f}")
         self.vars["angle"].set("--" if r.enemy_angle is None else f"{r.enemy_angle}°")
-        self.vars["dir"].set({-1: "◀ 左", 1: "右 ▶"}.get(r.direction, "--"))
         self.vars["lead"].set("--" if r.lead is None else f"{round_half(r.lead):.1f}")
         self.vars["lead_true"].set("--" if r.lead_true is None else f"{r.lead_true:.1f}")
 

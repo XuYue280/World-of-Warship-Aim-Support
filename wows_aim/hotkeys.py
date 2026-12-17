@@ -1,7 +1,7 @@
 """Global hotkeys via Win32 RegisterHotKey (works while the game has focus).
 
 Registered keys are consumed by this program, so the game does not see
-them. Numpad 4/6 only exist as such while NumLock is on."""
+them. Numpad + and - work with NumLock on or off."""
 from __future__ import annotations
 
 import ctypes
@@ -15,8 +15,6 @@ MOD_NOREPEAT = 0x4000
 VK = {
     "num+": 0x6B,   # VK_ADD
     "num-": 0x6D,   # VK_SUBTRACT
-    "num4": 0x64,   # VK_NUMPAD4
-    "num6": 0x66,   # VK_NUMPAD6
 }
 
 

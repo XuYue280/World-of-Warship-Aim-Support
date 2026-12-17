@@ -35,7 +35,6 @@ def main():
     ap.add_argument("--out", default="video_test_out")
     ap.add_argument("--crop", action="store_true", help="save only the central region")
     ap.add_argument("--smoke", type=float, default=0.0, help="simulated manual smoke length (ticks)")
-    ap.add_argument("--dir", type=int, default=0, choices=[-1, 0, 1], help="simulated heading -1 left / 1 right")
     args = ap.parse_args()
 
     cfg = config.load()
@@ -58,7 +57,7 @@ def main():
             break
         r = an.process(f, cx, cy, s, now=t, debug=True)
         ring = find_marker(f, cx, cy, s, cfg.get("marker_roi", [-960, -620, 960, 60]))
-        r = compose(r, ring, s, cfg, args.smoke, args.dir)
+        r = compose(r, ring, s, cfg, args.smoke)
         vis = annotate(f, r, cx, cy, s, cfg)
         if args.crop:
             a, c, b, d = (int(max(0, cx - 960 * s)), int(max(0, cy - 380 * s)),
